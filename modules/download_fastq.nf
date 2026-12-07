@@ -5,7 +5,7 @@
  */
 process DOWNLOAD_FASTQ {
     tag "${meta.id}"
-    conda "${projectDir}/envs/download.yml"
+    conda "${moduleDir}/../envs/download.yml"
 
     input:
     tuple val(meta), val(url1), val(url2)

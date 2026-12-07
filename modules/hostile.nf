@@ -13,7 +13,7 @@
  */
 process HOSTILE {
     tag "${meta.id}"
-    conda "${projectDir}/envs/hostile.yml"
+    conda "${moduleDir}/../envs/hostile.yml"
     storeDir "${params.microbial_reads_dir ?: params.outdir + '/microbial_reads'}"
 
     input:

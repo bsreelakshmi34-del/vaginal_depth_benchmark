@@ -3,7 +3,7 @@
  * No stub block: the real script also runs under -stub.
  */
 process COMPARE_DEPTHS {
-    conda "${projectDir}/envs/python.yml"
+    conda "${moduleDir}/../envs/python.yml"
 
     input:
     path bracken_files

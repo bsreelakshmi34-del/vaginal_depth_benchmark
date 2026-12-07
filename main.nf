@@ -108,6 +108,18 @@ def readSamplesheet(path) {
     }
 }
 
+// True if a sample's host-depleted reads and host stats are already stored.
+def isStored(String id, microbialDir) {
+    def suffixes = ['microbial_R1.fastq.gz', 'microbial_R2.fastq.gz', 'host_stats.tsv']
+    return suffixes.every { suffix -> microbialDir.resolve("${id}.${suffix}").exists() }
+}
+
+// The 'stored' flag only routes samples; drop it so the sample metadata (and
+// so the task hashes -resume relies on) is the same whichever route it took.
+def dropStored(meta) {
+    return meta.findAll { entry -> entry.key != 'stored' }
+}
+
 def checkDatabases(String valenciaRef) {
     def problems = []
     def db = file(params.kraken2_db)
@@ -157,25 +169,23 @@ workflow {
     valencia      : ${params.valencia_dir}
     """.stripIndent()
 
-    def samples = readSamplesheet(params.input)
-
     // Samples whose host-depleted reads are already in the store (from an
     // earlier run) skip download, QC and host removal. Their reads keep the
     // same paths, so -resume reuses their Kraken2/Bracken results too.
-    def stored = { meta ->
-        ['microbial_R1.fastq.gz', 'microbial_R2.fastq.gz', 'host_stats.tsv'].every { suffix ->
-            microbialDir.resolve("${meta.id}.${suffix}").exists()
-        }
+    def samples = readSamplesheet(params.input).collect { row ->
+        def meta = row[0] + [stored: isStored(row[0].id, microbialDir)]
+        [meta, row[1], row[2]]
     }
 
     ch_samples = channel.fromList(samples)
         .branch { meta, _u1, _u2 ->
-            done: stored(meta)
+            done: meta.stored
             remote: meta.remote
             local: true
         }
 
-    ch_done = ch_samples.done.map { meta, _u1, _u2 ->
+    ch_done = ch_samples.done.map { stored_meta, _u1, _u2 ->
+        def meta = dropStored(stored_meta)
         log.info "${meta.id}: host-depleted reads found in ${microbialDir}, skipping download/QC/host removal"
         [
             meta,
@@ -186,9 +196,9 @@ workflow {
     }
 
     // 0. Download from ENA (local paths, e.g. the test data, are used as-is)
-    DOWNLOAD_FASTQ(ch_samples.remote)
+    DOWNLOAD_FASTQ(ch_samples.remote.map { meta, u1, u2 -> [dropStored(meta), u1, u2] })
     ch_raw = DOWNLOAD_FASTQ.out.reads
-        .mix(ch_samples.local.map { meta, u1, u2 -> [meta, file(u1, checkIfExists: true), file(u2, checkIfExists: true)] })
+        .mix(ch_samples.local.map { meta, u1, u2 -> [dropStored(meta), file(u1, checkIfExists: true), file(u2, checkIfExists: true)] })
 
     // 1. QC
     FASTP(ch_raw)

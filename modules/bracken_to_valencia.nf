@@ -4,7 +4,7 @@
  * under -stub.
  */
 process BRACKEN_TO_VALENCIA {
-    conda "${projectDir}/envs/python.yml"
+    conda "${moduleDir}/../envs/python.yml"
 
     input:
     path bracken_files

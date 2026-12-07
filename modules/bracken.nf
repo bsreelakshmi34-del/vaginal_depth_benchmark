@@ -7,7 +7,7 @@
  */
 process BRACKEN {
     tag "${meta.pid}"
-    conda "${projectDir}/envs/bracken.yml"
+    conda "${moduleDir}/../envs/bracken.yml"
 
     input:
     tuple val(meta), path(report)
@@ -37,7 +37,7 @@ process BRACKEN {
 
     stub:
     """
-    python3 ${projectDir}/tests/helpers/stub_bracken.py \\
+    python3 ${moduleDir}/../tests/helpers/stub_bracken.py \\
         --sample '${meta.id}' --depth ${meta.depth} --seed ${meta.seed} \\
         --full-depth ${meta.n_pairs} --out ${meta.pid}.bracken
     : > ${meta.pid}.breport

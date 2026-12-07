@@ -13,7 +13,7 @@
  */
 process SUBSAMPLE_KRAKEN2 {
     tag "${meta.pid}"
-    conda "${projectDir}/envs/kraken2.yml"
+    conda "${moduleDir}/../envs/kraken2.yml"
 
     input:
     tuple val(meta), path(r1), path(r2)

@@ -3,7 +3,7 @@
  */
 process FASTP {
     tag "${meta.id}"
-    conda "${projectDir}/envs/fastp.yml"
+    conda "${moduleDir}/../envs/fastp.yml"
 
     input:
     tuple val(meta), path(r1), path(r2)

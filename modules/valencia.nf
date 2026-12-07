@@ -3,7 +3,7 @@
  * (https://github.com/ravel-lab/VALENCIA), run from a local clone.
  */
 process VALENCIA {
-    conda "${projectDir}/envs/valencia.yml"
+    conda "${moduleDir}/../envs/valencia.yml"
 
     input:
     path input_csv
@@ -34,7 +34,7 @@ process VALENCIA {
 
     stub:
     """
-    python3 ${projectDir}/tests/helpers/fake_valencia.py -i ${input_csv} -o valencia_run > valencia.log 2>&1
+    python3 ${moduleDir}/../tests/helpers/fake_valencia.py -i ${input_csv} -o valencia_run > valencia.log 2>&1
     mv valencia_run.csv valencia_output.csv
     """
 }
