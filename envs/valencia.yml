@@ -4,7 +4,8 @@ channels:
 dependencies:
   # VALENCIA itself is not packaged; it runs from a local clone (--valencia_dir)
   - python=3.11
-  - pandas
+  # VALENCIA was written for pandas 1-2; pandas 3 changes behaviour it relies on
+  - pandas<3
   - numpy
   - scipy
   - matplotlib-base

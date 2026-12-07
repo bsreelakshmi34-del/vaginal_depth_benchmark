@@ -181,3 +181,20 @@ def test_cli_without_valencia_or_plots(tmp_path):
     tidy = pd.read_csv(out / "depth_comparison.csv")
     assert tidy.loc[0, "bray_curtis"] == 0
     assert not list(out.glob("*.png"))
+
+
+def test_cli_with_empty_valencia_output(tmp_path):
+    """The pipeline writes a header-only VALENCIA output when it skips VALENCIA."""
+    write_bracken(tmp_path / "A__full__s0.bracken", {})
+    write_bracken(tmp_path / "A__5__s1.bracken", {})
+    valencia = tmp_path / "valencia_output.csv"
+    valencia.write_text("sampleID,read_count,subCST,score,CST\n")
+    out = tmp_path / "out"
+    subprocess.run(
+        [sys.executable, str(SCRIPT), "-b", str(tmp_path / "A__full__s0.bracken"),
+         str(tmp_path / "A__5__s1.bracken"), "-v", str(valencia), "-o", str(out)],
+        check=True, capture_output=True, text=True,
+    )
+    tidy = pd.read_csv(out / "depth_comparison.csv")
+    assert len(tidy) == 1
+    assert tidy["cst_full"].isna().all() and tidy["cst_agree"].isna().all()
