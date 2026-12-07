@@ -32,11 +32,11 @@ include { COMPARE_DEPTHS      } from './modules/compare_depths'
 // Accept a list or a comma-separated string ("50000,100000") for depths/seeds.
 def parseIntList(value, String name) {
     def items = value instanceof List ? value : value.toString().split(',')
-    def out = items.collect { it.toString().trim() }.findAll { it }.collect { s ->
+    def out = items.collect { item -> item.toString().trim() }.findAll { item -> item }.collect { s ->
         if (!(s ==~ /\d+/)) {
             error "--${name}: '${s}' is not a positive whole number"
         }
-        s as long
+        s.toLong()
     }
     if (!out) {
         error "--${name} is empty"
@@ -49,8 +49,8 @@ def isRemote(String s) {
 }
 
 // ENA's fastq_ftp field has no scheme ("ftp.sra.ebi.ac.uk/vol1/...").
-def normaliseUrl(String s) {
-    s = s.trim()
+def normaliseUrl(String raw) {
+    def s = raw.trim()
     if (isRemote(s)) {
         return s
     }
@@ -67,7 +67,7 @@ def readSamplesheet(path) {
     if (!rows) {
         error "Samplesheet ${sheet} has no samples. Add one row per run (see README)."
     }
-    def missing = required.findAll { !(it in rows[0].keySet()) }
+    def missing = required.findAll { col -> !(col in rows[0].keySet()) }
     if (missing) {
         error "Samplesheet ${sheet} is missing column(s): ${missing.join(', ')}"
     }
@@ -212,7 +212,7 @@ workflow {
     //    of microbial read pairs the sample has.
     ch_jobs = ch_microbial.flatMap { meta, r1, r2, stats ->
         def row = stats.splitCsv(sep: '\t', header: true)[0]
-        def nPairs = row.read_pairs_microbial as long
+        def nPairs = row.read_pairs_microbial.toString().toLong()
         def m = meta + [n_pairs: nPairs]
         def jobs = [[m + [depth: 'full', seed: 0, pid: "${meta.id}__full__s0".toString()], r1, r2]]
         depths.each { d ->
