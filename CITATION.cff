@@ -1,0 +1,80 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite it as below, and cite the tools it runs (see README)."
+title: "vaginal-depth-benchmark: effect of sequencing depth on vaginal shotgun metagenome profiles"
+type: software
+authors:
+  - name: "bsreelakshmi34-del"
+version: 0.1.0
+date-released: "2026-12-07"
+license: MIT
+repository-code: "https://github.com/bsreelakshmi34-del/vaginal_depth_benchmark"
+keywords:
+  - metagenomics
+  - vaginal microbiome
+  - sequencing depth
+  - community state type
+  - Nextflow
+references:
+  - type: article
+    title: "VALENCIA: a nearest centroid classification method for vaginal microbial communities based on composition"
+    authors:
+      - family-names: France
+        given-names: Michael T.
+      - name: "et al."
+    journal: Microbiome
+    volume: 8
+    year: 2020
+    doi: 10.1186/s40168-020-00934-6
+  - type: article
+    title: "Improved metagenomic analysis with Kraken 2"
+    authors:
+      - family-names: Wood
+        given-names: Derrick E.
+      - family-names: Lu
+        given-names: Jennifer
+      - family-names: Langmead
+        given-names: Ben
+    journal: Genome Biology
+    volume: 20
+    year: 2019
+    doi: 10.1186/s13059-019-1891-0
+  - type: article
+    title: "Bracken: estimating species abundance in metagenomics data"
+    authors:
+      - family-names: Lu
+        given-names: Jennifer
+      - name: "et al."
+    journal: PeerJ Computer Science
+    volume: 3
+    year: 2017
+    doi: 10.7717/peerj-cs.104
+  - type: article
+    title: "Hostile: accurate decontamination of microbial host sequences"
+    authors:
+      - family-names: Constantinides
+        given-names: Bede
+      - name: "et al."
+    journal: Bioinformatics
+    volume: 39
+    year: 2023
+    doi: 10.1093/bioinformatics/btad728
+  - type: article
+    title: "fastp: an ultra-fast all-in-one FASTQ preprocessor"
+    authors:
+      - family-names: Chen
+        given-names: Shifu
+      - name: "et al."
+    journal: Bioinformatics
+    volume: 34
+    year: 2018
+    doi: 10.1093/bioinformatics/bty560
+  - type: article
+    title: "Nextflow enables reproducible computational workflows"
+    authors:
+      - family-names: Di Tommaso
+        given-names: Paolo
+      - name: "et al."
+    journal: Nature Biotechnology
+    volume: 35
+    year: 2017
+    doi: 10.1038/nbt.3820

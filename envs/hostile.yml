@@ -1,0 +1,8 @@
+name: vdb-hostile
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  # Hostile brings bowtie2, minimap2 and Python (used for the host stats)
+  - hostile>=2.0
+  - python>=3.10

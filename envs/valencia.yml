@@ -1,0 +1,11 @@
+name: vdb-valencia
+channels:
+  - conda-forge
+dependencies:
+  # VALENCIA itself is not packaged; it runs from a local clone (--valencia_dir)
+  - python=3.11
+  - pandas
+  - numpy
+  - scipy
+  - matplotlib-base
+  - seaborn
