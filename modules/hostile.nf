@@ -35,7 +35,7 @@ process HOSTILE {
         --aligner ${params.hostile_aligner} \\
         ${index} ${airplane} \\
         --threads ${task.cpus} \\
-        --out-dir hostile_out \\
+        --output hostile_out \\
         ${params.hostile_args} \\
         > ${meta.id}.hostile.json
 

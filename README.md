@@ -125,7 +125,7 @@ before it starts.
 or any environment with Hostile installed):
 
 ```bash
-hostile fetch
+hostile index fetch
 ```
 
 Add `--hostile_airplane true` to make sure the pipeline never downloads an
