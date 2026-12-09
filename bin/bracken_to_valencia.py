@@ -14,8 +14,10 @@ names. This script therefore
 
 1. renames known synonyms (for example ``Fannyhessea vaginae`` ->
    ``Atopobium_vaginae``),
-2. counts every Gardnerella species as ``Gardnerella_vaginalis`` and genera
-   split off Prevotella as ``g_Prevotella`` (``GENUS_RULES``),
+2. counts every Gardnerella species as ``Gardnerella_vaginalis``
+   (``GENUS_RULES``) and tries the older genus name for species in genera
+   split off Prevotella, Lactobacillus or Atopobium (``GENUS_RENAMES``,
+   e.g. ``Hoylesella buccalis`` -> ``Prevotella_buccalis``),
 3. if a reference centroid file is given (``--reference``), keeps a species
    only when the reference has a column for it, otherwise adds its reads to
    the matching genus column (``g_<Genus>``) when the reference has one. Taxa
@@ -77,15 +79,42 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "Mageeibacillus indolicus": ["Mageeibacillus_indolicus", "BVAB3"],
 }
 
-# Genus -> candidate columns, for species with no column of their own and
-# no synonym. Every Gardnerella species (including unnamed "sp." genomes)
-# is counted as Gardnerella vaginalis, as the 16S-based centroids cannot
-# tell them apart. Genera split off Prevotella in 2023 go to g_Prevotella.
+# Every Gardnerella species (including unnamed "sp." genomes) is counted as
+# Gardnerella vaginalis: the 16S-based centroids cannot tell them apart.
 GENUS_RULES: dict[str, list[str]] = {
     "Gardnerella": ["Gardnerella_vaginalis", "g_Gardnerella"],
-    **{genus: ["g_Prevotella"] for genus in (
+}
+
+# Current genus -> the older genus VALENCIA's centroids use. For a species in
+# a renamed genus, "<old genus>_<epithet>" is tried, then "g_<old genus>"
+# (e.g. Hoylesella buccalis -> Prevotella_buccalis, Limosilactobacillus
+# reuteri -> Lactobacillus_reuteri, Limosilactobacillus vaginalis ->
+# g_Lactobacillus).
+GENUS_RENAMES: dict[str, str] = {
+    # Prevotella split (Hitch et al. 2022/2023)
+    **{genus: "Prevotella" for genus in (
         "Hoylesella", "Segatella", "Leyella", "Palleniella", "Xylanibacter", "Hallella",
     )},
+    # Lactobacillus split (Zheng et al. 2020)
+    **{genus: "Lactobacillus" for genus in (
+        "Limosilactobacillus", "Lactiplantibacillus", "Ligilactobacillus",
+        "Lacticaseibacillus", "Latilactobacillus", "Lentilactobacillus",
+        "Levilactobacillus", "Fructilactobacillus", "Companilactobacillus",
+        "Furfurilactobacillus", "Paucilactobacillus", "Schleiferilactobacillus",
+        "Secundilactobacillus", "Liquorilactobacillus", "Loigolactobacillus",
+        "Lapidilactobacillus", "Apilactobacillus", "Agrilactobacillus",
+        "Amylolactobacillus", "Bombilactobacillus", "Acetilactobacillus",
+        "Holzapfeliella", "Dellaglioa",
+    )},
+    # Atopobium vaginae -> Fannyhessea vaginae (2018)
+    "Fannyhessea": "Atopobium",
+}
+
+# Extra genus column names used in the centroids (SILVA-style genus labels).
+GENUS_COLUMN_ALIASES: dict[str, list[str]] = {
+    "Escherichia": ["g_Escherichia.Shigella", "g_Escherichia-Shigella"],
+    "Shigella": ["g_Escherichia.Shigella", "g_Escherichia-Shigella"],
+    "Corynebacterium": ["g_Corynebacterium_1"],
 }
 
 # Taxa removed before conversion: human reads that got past host removal
@@ -116,6 +145,33 @@ def genus_of(name: str) -> str:
     if parts[0] == "Candidatus" and len(parts) > 1:
         return parts[1]
     return parts[0]
+
+
+def epithet_of(name: str) -> str:
+    """Return everything after the genus (skipping 'Candidatus')."""
+    parts = name.replace("[", "").replace("]", "").split()
+    if parts and parts[0] == "Candidatus":
+        parts = parts[1:]
+    return " ".join(parts[1:])
+
+
+def candidate_columns(name: str, synonyms: dict[str, list[str]]) -> tuple[list[str], list[str]]:
+    """Possible VALENCIA columns for a species, best first.
+
+    Returns (species-level candidates, genus-level candidates).
+    """
+    genus = genus_of(name)
+    epithet = epithet_of(name)
+    old_genus = GENUS_RENAMES.get(genus)
+    species = list(synonyms.get(name, [])) + [clean_name(name)]
+    if old_genus and epithet:
+        species.append(clean_name(f"{old_genus} {epithet}"))
+    genus_level = list(GENUS_RULES.get(genus, []))
+    genus_level.append(f"g_{clean_name(genus)}")
+    if old_genus:
+        genus_level.append(f"g_{old_genus}")
+    genus_level += GENUS_COLUMN_ALIASES.get(genus, [])
+    return species, genus_level
 
 
 def sample_id_from_path(path: Path) -> str:
@@ -186,24 +242,28 @@ def map_taxon(
 ) -> str:
     """Map one Bracken species name to a VALENCIA column name.
 
-    Order: synonym, the name itself, a genus rule, then the genus column.
-    Without a reference: synonym, genus rule, then the name itself.
+    With a reference: the first candidate it has, in this order: synonyms,
+    the name itself, the name under the genus's older name, a genus rule
+    (Gardnerella), the genus column, the older genus's column, genus column
+    aliases. If none is in the reference, the species keeps its own column
+    (VALENCIA ignores it).
+
+    Without a reference: a synonym, else a genus rule, else the name under
+    the genus's older name, else the name itself.
     """
     own = clean_name(name)
     named = list(synonyms.get(name, []))
-    genus_rule = list(GENUS_RULES.get(genus_of(name), []))
+    species, genus_level = candidate_columns(name, synonyms)
     if reference is None:
         if named:
             return named[0]
-        if genus_rule and own not in genus_rule:
-            return genus_rule[0]
-        return own
-    for cand in named + [own] + genus_rule:
+        rule = GENUS_RULES.get(genus_of(name))
+        if rule and own not in rule:
+            return rule[0]
+        return species[-1]
+    for cand in species + genus_level:
         if cand in reference:
             return cand
-    genus_col = f"g_{clean_name(genus_of(name))}"
-    if genus_col in reference:
-        return genus_col
     return named[0] if named else own
 
 

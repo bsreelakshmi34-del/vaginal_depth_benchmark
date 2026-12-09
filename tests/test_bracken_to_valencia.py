@@ -206,3 +206,38 @@ def test_cli_unmatched_report(tmp_path):
     assert lines[2].startswith("Escherichia_coli\t0.50\t0.005000\t1")
     assert "Umbribacter_vaginalis reaches 8.0%" in result.stderr
     assert "Escherichia_coli reaches" not in result.stderr
+
+
+# Column names seen in the VALENCIA centroid file (CST_centroids_012920.csv)
+VALENCIA_LIKE = {
+    "Prevotella_buccalis", "Prevotella_bivia", "Prevotella_timonensis", "g_Prevotella",
+    "Lactobacillus_reuteri", "g_Lactobacillus", "g_Escherichia.Shigella",
+    "g_Corynebacterium_1", "Atopobium_vaginae", "Gardnerella_vaginalis",
+}
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Hoylesella buccalis", "Prevotella_buccalis"),      # old species name exists
+        ("Hoylesella timonensis", "Prevotella_timonensis"),
+        ("Segatella copri", "g_Prevotella"),                  # only the old genus exists
+        ("Limosilactobacillus reuteri", "Lactobacillus_reuteri"),
+        ("Limosilactobacillus vaginalis", "g_Lactobacillus"),
+        ("Fannyhessea vaginae", "Atopobium_vaginae"),
+        ("Escherichia coli", "g_Escherichia.Shigella"),
+        ("Shigella flexneri", "g_Escherichia.Shigella"),
+        ("Corynebacterium amycolatum", "g_Corynebacterium_1"),
+        ("Gardnerella sp. KA00288", "Gardnerella_vaginalis"),
+        ("Treponema denticola", "Treponema_denticola"),       # no match: own column
+    ],
+)
+def test_map_taxon_old_genus_names(name, expected):
+    assert b2v.map_taxon(name, VALENCIA_LIKE, b2v.DEFAULT_SYNONYMS) == expected
+
+
+def test_map_taxon_old_genus_names_without_reference():
+    syn = b2v.DEFAULT_SYNONYMS
+    assert b2v.map_taxon("Hoylesella buccalis", None, syn) == "Prevotella_buccalis"
+    assert b2v.map_taxon("Limosilactobacillus reuteri", None, syn) == "Lactobacillus_reuteri"
+    assert b2v.map_taxon("Lactobacillus iners", None, syn) == "Lactobacillus_iners"
