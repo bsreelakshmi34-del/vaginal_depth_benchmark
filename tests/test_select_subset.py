@@ -75,4 +75,11 @@ def test_cli(tmp_path):
         rows = list(csv.DictReader(handle))
     assert len(rows) == 8 and "ERR0003" in {r["sample"] for r in rows}
     log = (tmp_path / "subset.selection.tsv").read_text().splitlines()
-    assert log[0] == "sample\trun_accession\tena_read_pairs\treason" and len(log) == 9
+    assert log[0] == "sample\trun_accession\tread_pairs\treason" and len(log) == 9
+
+
+def test_count_unit_reads_halves(tmp_path):
+    meta = tmp_path / "ena.tsv"
+    meta.write_text("run_accession\tread_count\nERR1\t10762608\n")
+    assert ss.read_counts(meta)["ERR1"] == 10762608
+    assert ss.read_counts(meta, "reads")["ERR1"] == 5381304

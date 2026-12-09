@@ -7,9 +7,12 @@ Samples are chosen from a samplesheet using ENA run metadata (read counts):
    always kept.
 2. The remaining samples must have at least ``--min-pairs`` read pairs, so
    that every subsampling depth can be reached and every depth is averaged
-   over the same samples. ENA's ``read_count`` for a paired run is the
-   number of read pairs; the default (2.5M) leaves a margin above the
+   over the same samples. The default (2.5M) leaves a margin above the
    largest default depth (2M) for reads lost in QC and host removal.
+   ENA's ``read_count`` is the number of read pairs for some projects and
+   the number of reads (both mates) for others: compare it with the
+   ``read_pairs_raw`` the pipeline reports for one run, and pass
+   ``--count-unit reads`` if ENA's number is twice as large.
 3. Eligible samples are sorted by read count and split into equal-sized
    bins, one per sample still to pick; one sample is drawn from each bin
    (seeded), so the subset spans the whole range of sequencing depths.
@@ -44,8 +47,12 @@ def read_samplesheet(path: Path) -> tuple[list[str], list[dict[str, str]]]:
         return list(reader.fieldnames), rows
 
 
-def read_counts(path: Path) -> dict[str, int]:
-    """run_accession -> read_count from an ENA filereport TSV."""
+def read_counts(path: Path, unit: str = "pairs") -> dict[str, int]:
+    """run_accession -> read pairs, from an ENA filereport TSV's read_count.
+
+    ``unit`` says what read_count counts: "pairs", or "reads" (both mates,
+    halved here).
+    """
     counts: dict[str, int] = {}
     with open(path, newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
@@ -54,7 +61,8 @@ def read_counts(path: Path) -> dict[str, int]:
         for row in reader:
             value = (row["read_count"] or "").strip()
             if value:
-                counts[row["run_accession"].strip()] = int(value)
+                n = int(value)
+                counts[row["run_accession"].strip()] = n // 2 if unit == "reads" else n
     return counts
 
 
@@ -123,6 +131,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--min-pairs", type=int, default=2_500_000,
                         help="Minimum ENA read count (read pairs) for a sample to be eligible "
                              "(default 2,500,000).")
+    parser.add_argument("--count-unit", choices=["pairs", "reads"], default="pairs",
+                        help="What ENA's read_count counts in this project: read pairs, or reads "
+                             "(both mates; halved). Check against the pipeline's read_pairs_raw "
+                             "for one run (default: pairs).")
     parser.add_argument("--include", type=Path, default=None,
                         help="Samplesheet whose samples are always kept (e.g. already processed).")
     parser.add_argument("--seed", type=int, default=1, help="Random seed (default 1).")
@@ -133,7 +145,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     header, rows = read_samplesheet(args.samplesheet)
-    counts = read_counts(args.metadata)
+    counts = read_counts(args.metadata, args.count_unit)
     include: set[str] = set()
     if args.include:
         include = {row["sample"] for row in read_samplesheet(args.include)[1]}
@@ -146,11 +158,17 @@ def main(argv: list[str] | None = None) -> int:
 
     log = args.output.with_suffix(".selection.tsv")
     with open(log, "w") as handle:
-        handle.write("sample\trun_accession\tena_read_pairs\treason\n")
+        handle.write("sample\trun_accession\tread_pairs\treason\n")
         for row in sorted(selected, key=lambda r: counts.get(r["run_accession"], 0)):
             handle.write(f"{row['sample']}\t{row['run_accession']}\t"
-                         f"{counts.get(row['run_accession'], 'NA')}\t{reasons[row['sample']]}\n")
+                         f"{counts.get(row['run_accession'], 'NA')}\t"
+                         f"{reasons[row['sample']].replace(' ', '_')}\n")
 
+    pairs = sorted(counts.get(r["run_accession"], 0) for r in rows)
+    if pairs:
+        print("Read pairs per sample: " + ", ".join(
+            f">= {t:,}: {sum(p >= t for p in pairs)}"
+            for t in (50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000)), file=sys.stderr)
     eligible_total = sum(1 for r in rows if counts.get(r["run_accession"], 0) >= args.min_pairs)
     print(f"{len(rows)} samples in {args.samplesheet}; {eligible_total} with >= {args.min_pairs} "
           f"read pairs; selected {len(selected)} -> {args.output} (details: {log})",

@@ -191,7 +191,9 @@ as separate samples or merge them first.
 ### Choosing a subset of samples
 
 On a laptop, a well-chosen subset (20–30 samples) is usually enough.
-`bin/select_subset.py` picks one from your samplesheet using ENA read counts:
+`bin/select_subset.py` picks one from your samplesheet using ENA read counts
+(ENA counts reads, not pairs, for some projects: compare one run with the
+pipeline's `read_pairs_raw` and add `--count-unit reads` if ENA's number is double):
 it keeps only samples with at least `--min-pairs` read pairs (default
 2,500,000, so every depth up to 2M is reached and every depth is averaged over
 the same samples), and draws one sample from each read-count bin, so the
