@@ -24,6 +24,7 @@ process COMPARE_DEPTHS {
         --host-stats ${host_stats} \\
         --min-abundance ${params.min_abundance} \\
         --lacto-regex '${params.lacto_regex}' \\
+        --exclude '${params.exclude_taxa}' \\
         --outdir .
     """
 }

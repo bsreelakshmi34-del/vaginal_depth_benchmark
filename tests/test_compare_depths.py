@@ -198,3 +198,12 @@ def test_cli_with_empty_valencia_output(tmp_path):
     tidy = pd.read_csv(out / "depth_comparison.csv")
     assert len(tidy) == 1
     assert tidy["cst_full"].isna().all() and tidy["cst_agree"].isna().all()
+
+
+def test_human_reads_dropped_from_profiles(tmp_path):
+    path = write_bracken(tmp_path / "A__full__s0.bracken",
+                         {"Lactobacillus crispatus": 80, "Homo sapiens": 900, "Gardnerella vaginalis": 20})
+    counts = cd.read_bracken_counts(path)
+    assert "Homo sapiens" not in counts.index
+    assert counts.sum() == 100
+    assert "Homo sapiens" in cd.read_bracken_counts(path, exclude=()).index

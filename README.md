@@ -266,6 +266,7 @@ pytest tests
 | `--valencia_dir` | `~/databases/VALENCIA` | VALENCIA clone |
 | `--valencia_ref` | `<valencia_dir>/CST_centroids_012920.csv` | VALENCIA centroids |
 | `--valencia_synonyms` | none | Extra taxon-name synonyms (TSV) |
+| `--exclude_taxa` | `Homo sapiens` | Species dropped from every profile (comma-separated) |
 | `--min_abundance` | `0.001` | Full-depth abundance for a species to count in recall |
 | `--lacto_regex` | `^Lactobacillus\b` | Species names counted as *Lactobacillus* |
 
@@ -282,7 +283,8 @@ results/
 │                              <sample>.hostile.json                Hostile's own log
 ├── kraken2/                   <sample>__<depth>__s<seed>.kraken2.{report,log}
 ├── bracken/                   <sample>__<depth>__s<seed>.{bracken,breport}
-├── valencia/                  valencia_input.csv, valencia_output.csv, valencia.log
+├── valencia/                  valencia_input.csv, valencia_output.csv, valencia.log,
+│                              valencia_unmatched_taxa.tsv (taxa VALENCIA ignores)
 ├── comparison/
 │   ├── depth_comparison.csv   tidy: one row per sample × depth × seed
 │   ├── depth_summary.csv      per depth: mean and SD of each metric
@@ -316,7 +318,9 @@ fastp), `read_pairs_microbial` (after Hostile), `read_pairs_host`, and
 | `lactobacillus_error`, `lactobacillus_abs_error` | Subsample − full depth, and its absolute value |
 | `host_fraction`, `read_pairs_microbial` | From the sample's host stats |
 
-Relative abundances are fractions of all Bracken species-level reads.
+Relative abundances are fractions of all Bracken species-level reads, after
+dropping `--exclude_taxa` (by default *Homo sapiens*: human reads that got past
+Hostile and were classified by Kraken2).
 
 ### Re-running and disk space
 
@@ -334,12 +338,15 @@ by `work/` with `nextflow clean -f` (this also turns off `-resume` for that run)
 
 * **VALENCIA taxonomy.** VALENCIA's centroids come from 16S rRNA data and use
   older names. `bracken_to_valencia.py` renames known synonyms (for example
-  *Fannyhessea vaginae* → `Atopobium_vaginae`, all *Gardnerella* species →
-  `Gardnerella_vaginalis`, *Ca.* Lachnocurva vaginae → BVAB1), and species
-  missing from the centroid file are added to their genus column (`g_<Genus>`)
-  when one exists. Add your own renames with `--valencia_synonyms` (a TSV of
-  `NCBI name<TAB>VALENCIA column`). Check `valencia/valencia_input.csv` once on
-  real data to make sure the main taxa land in the expected columns.
+  *Fannyhessea vaginae* → `Atopobium_vaginae`, *Ca.* Lachnocurva vaginae →
+  BVAB1), counts every *Gardnerella* species (named or `sp.`) as
+  `Gardnerella_vaginalis`, puts genera split off *Prevotella* (*Hoylesella*,
+  *Segatella*, …) in `g_Prevotella`, and adds other species missing from the
+  centroid file to their genus column (`g_<Genus>`) when one exists. Add your
+  own renames with `--valencia_synonyms` (a TSV of
+  `NCBI name<TAB>VALENCIA column`). Taxa that still have no column are listed
+  in `valencia/valencia_unmatched_taxa.tsv`, and the run warns about any that
+  reach 1% of a sample: check that file on real data.
 * **Lactobacillus** means the genus in its current, narrow sense
   (`^Lactobacillus\b`): *L. crispatus*, *iners*, *gasseri*, *jensenii* and
   others, but not *Limosilactobacillus* or *Lactiplantibacillus*. Change it with

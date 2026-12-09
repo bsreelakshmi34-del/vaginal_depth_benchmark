@@ -12,6 +12,9 @@ full-depth profile of the same sample:
 * ``lactobacillus_error``: Lactobacillus relative abundance in the subsample
   minus that at full depth (``lactobacillus_abs_error`` is its absolute value)
 
+Human reads left after host removal (``Homo sapiens``) are dropped from every
+profile first (``--exclude``), so abundances are of the microbial community.
+
 Profile IDs must look like ``<sample>__<depth>__s<seed>``, where depth is an
 integer number of read pairs or ``full`` (e.g. ``HV01__50000__s2``,
 ``HV01__full__s0``). The ID is taken from the Bracken file name (the part
@@ -84,14 +87,22 @@ def profile_id_from_path(path: Path) -> str:
     return name[:idx] if idx > 0 else path.stem
 
 
-def read_bracken_counts(path: Path) -> pd.Series:
-    """Species -> estimated reads from a Bracken output table (may be empty)."""
+DEFAULT_EXCLUDE = ("Homo sapiens",)
+
+
+def read_bracken_counts(path: Path, exclude: tuple[str, ...] | list[str] = DEFAULT_EXCLUDE) -> pd.Series:
+    """Species -> estimated reads from a Bracken output table (may be empty).
+
+    Species in ``exclude`` (by default human reads left after host removal)
+    are dropped, so relative abundances are of the microbial community.
+    """
     df = pd.read_csv(path, sep="\t")
     if df.empty:
         return pd.Series(dtype=float)
     if "taxonomy_lvl" in df.columns:
         df = df[df["taxonomy_lvl"].astype(str).str.strip() == "S"]
     counts = df.groupby(df["name"].astype(str).str.strip())["new_est_reads"].sum()
+    counts = counts.drop(labels=[name for name in exclude if name in counts.index])
     return counts.astype(float)
 
 
@@ -428,6 +439,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lacto-regex", default=r"^Lactobacillus\b",
                         help="Regex on species names counted as Lactobacillus "
                              "(default: genus Lactobacillus sensu stricto).")
+    parser.add_argument("--exclude", default=",".join(DEFAULT_EXCLUDE),
+                        help="Comma-separated species names to drop from every profile "
+                             "(default: 'Homo sapiens'). Pass '' to keep everything.")
     parser.add_argument("--no-plots", action="store_true", help="Skip the figures.")
     return parser.parse_args(argv)
 
@@ -436,12 +450,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     args.outdir.mkdir(parents=True, exist_ok=True)
 
+    exclude = [name.strip() for name in args.exclude.split(",") if name.strip()]
     profiles: dict[str, pd.Series] = {}
     for path in args.bracken:
         pid = profile_id_from_path(path)
         if pid in profiles:
             raise SystemExit(f"duplicate profile ID {pid!r} ({path})")
-        profiles[pid] = read_bracken_counts(path)
+        profiles[pid] = read_bracken_counts(path, exclude)
 
     valencia = read_valencia(args.valencia) if args.valencia else None
     tidy, full = compare(profiles, valencia, args.min_abundance, args.lacto_regex)

@@ -11,7 +11,8 @@ process BRACKEN_TO_VALENCIA {
     val reference
 
     output:
-    path "valencia_input.csv", emit: csv
+    path "valencia_input.csv",           emit: csv
+    path "valencia_unmatched_taxa.tsv",  emit: unmatched, optional: true
 
     script:
     def ref = reference && file(reference).exists() ? "--reference '${reference}'" : ''
@@ -21,6 +22,8 @@ process BRACKEN_TO_VALENCIA {
         --input ${bracken_files} \\
         --output valencia_input.csv \\
         ${ref} ${syn} \\
+        --exclude '${params.exclude_taxa}' \\
+        --unmatched-report valencia_unmatched_taxa.tsv \\
         --min-reads ${params.valencia_min_reads}
     """
 }

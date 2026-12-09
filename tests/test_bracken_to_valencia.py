@@ -143,3 +143,66 @@ def test_cli_help():
     result = subprocess.run([sys.executable, str(SCRIPT), "--help"],
                             capture_output=True, text=True, check=True)
     assert "--reference" in result.stdout
+
+
+@pytest.mark.parametrize("name", ["Gardnerella nova", "Gardnerella bivia", "Gardnerella sp. DNF01141"])
+def test_all_gardnerella_counted_as_vaginalis(name):
+    syn = b2v.DEFAULT_SYNONYMS
+    assert b2v.map_taxon(name, None, syn) == "Gardnerella_vaginalis"
+    ref = {"Gardnerella_vaginalis", "g_Prevotella"}
+    assert b2v.map_taxon(name, ref, syn) == "Gardnerella_vaginalis"
+
+
+def test_prevotella_split_genera_go_to_g_prevotella():
+    ref = {"g_Prevotella", "Prevotella_bivia"}
+    syn = b2v.DEFAULT_SYNONYMS
+    assert b2v.map_taxon("Hoylesella buccalis", ref, syn) == "g_Prevotella"
+    assert b2v.map_taxon("Segatella copri", ref, syn) == "g_Prevotella"
+    # A species with its own column keeps it
+    assert b2v.map_taxon("Prevotella bivia", ref, syn) == "Prevotella_bivia"
+
+
+def test_bvab_synonyms_follow_reference():
+    syn = b2v.DEFAULT_SYNONYMS
+    assert b2v.map_taxon("Mageeibacillus indolicus", {"BVAB3"}, syn) == "BVAB3"
+    assert b2v.map_taxon("Mageeibacillus indolicus", {"Mageeibacillus_indolicus"}, syn) == "Mageeibacillus_indolicus"
+    assert b2v.map_taxon("Candidatus Amygdalobacter indicium", {"BVAB2"}, syn) == "BVAB2"
+
+
+def test_human_reads_excluded_from_read_count(tmp_path):
+    a = write_bracken(tmp_path / "A.bracken", {
+        "Lactobacillus iners": 60, "Homo sapiens": 900, "Gardnerella nova": 40,
+    })
+    taxa, rows, _ = b2v.convert([a])
+    assert "Homo_sapiens" not in taxa
+    assert rows[0]["read_count"] == 100
+    assert rows[0]["Gardnerella_vaginalis"] == 40
+    # Opt out
+    taxa, rows, _ = b2v.convert([a], exclude=())
+    assert "Homo_sapiens" in taxa and rows[0]["read_count"] == 1000
+
+
+def test_human_only_sample_is_skipped(tmp_path):
+    a = write_bracken(tmp_path / "A.bracken", {"Homo sapiens": 50})
+    _, rows, skipped = b2v.convert([a])
+    assert rows == [] and skipped == ["A"]
+
+
+def test_cli_unmatched_report(tmp_path):
+    ref = tmp_path / "centroids.csv"
+    ref.write_text("sub_CST,Lactobacillus_iners,Gardnerella_vaginalis\nIII-A,0.9,0.1\n")
+    write_bracken(tmp_path / "S__full__s0.bracken", {
+        "Lactobacillus iners": 91.5, "Umbribacter vaginalis": 8, "Escherichia coli": 0.5,
+    })
+    report = tmp_path / "unmatched.tsv"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "-i", str(tmp_path / "S__full__s0.bracken"),
+         "-o", str(tmp_path / "v.csv"), "-r", str(ref), "--unmatched-report", str(report)],
+        capture_output=True, text=True, check=True,
+    )
+    lines = report.read_text().splitlines()
+    assert lines[0] == "taxon\ttotal_reads\tmax_relative_abundance\tn_samples"
+    assert lines[1].split("\t") == ["Umbribacter_vaginalis", "8", "0.080000", "1"]
+    assert lines[2].startswith("Escherichia_coli\t0.50\t0.005000\t1")
+    assert "Umbribacter_vaginalis reaches 8.0%" in result.stderr
+    assert "Escherichia_coli reaches" not in result.stderr

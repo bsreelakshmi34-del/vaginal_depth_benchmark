@@ -14,11 +14,17 @@ names. This script therefore
 
 1. renames known synonyms (for example ``Fannyhessea vaginae`` ->
    ``Atopobium_vaginae``),
-2. if a reference centroid file is given (``--reference``), keeps a species
+2. counts every Gardnerella species as ``Gardnerella_vaginalis`` and genera
+   split off Prevotella as ``g_Prevotella`` (``GENUS_RULES``),
+3. if a reference centroid file is given (``--reference``), keeps a species
    only when the reference has a column for it, otherwise adds its reads to
    the matching genus column (``g_<Genus>``) when the reference has one. Taxa
    the reference does not know are kept as their own columns: VALENCIA ignores
    them for the similarity, but they still count in ``read_count``.
+   ``--unmatched-report`` lists them, so you can see what VALENCIA ignores.
+
+Human reads (``Homo sapiens``) that got past host removal are dropped first
+and do not count in ``read_count`` (``--exclude``).
 
 ``read_count`` is the total of Bracken's ``new_est_reads`` over all species
 in the sample, so the relative abundances VALENCIA computes are fractions of
@@ -65,7 +71,26 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "Gardnerella swidsinskii": ["Gardnerella_vaginalis"],
     "Gardnerella greenwoodii": ["Gardnerella_vaginalis"],
     "Gardnerella pickettii": ["Gardnerella_vaginalis"],
+    # Formerly BVAB2 / BVAB3
+    "Candidatus Amygdalobacter indicium": ["BVAB2", "Ca._Amygdalobacter_indicium"],
+    "Amygdalobacter indicium": ["BVAB2", "Ca._Amygdalobacter_indicium"],
+    "Mageeibacillus indolicus": ["Mageeibacillus_indolicus", "BVAB3"],
 }
+
+# Genus -> candidate columns, for species with no column of their own and
+# no synonym. Every Gardnerella species (including unnamed "sp." genomes)
+# is counted as Gardnerella vaginalis, as the 16S-based centroids cannot
+# tell them apart. Genera split off Prevotella in 2023 go to g_Prevotella.
+GENUS_RULES: dict[str, list[str]] = {
+    "Gardnerella": ["Gardnerella_vaginalis", "g_Gardnerella"],
+    **{genus: ["g_Prevotella"] for genus in (
+        "Hoylesella", "Segatella", "Leyella", "Palleniella", "Xylanibacter", "Hallella",
+    )},
+}
+
+# Taxa removed before conversion: human reads that got past host removal
+# are not part of the vaginal microbial community.
+DEFAULT_EXCLUDE = ("Homo sapiens",)
 
 _SUFFIXES = (".bracken", ".breport", ".tsv", ".txt")
 
@@ -159,17 +184,27 @@ def map_taxon(
     reference: set[str] | None,
     synonyms: dict[str, list[str]],
 ) -> str:
-    """Map one Bracken species name to a VALENCIA column name."""
-    candidates = list(synonyms.get(name, [])) + [clean_name(name)]
+    """Map one Bracken species name to a VALENCIA column name.
+
+    Order: synonym, the name itself, a genus rule, then the genus column.
+    Without a reference: synonym, genus rule, then the name itself.
+    """
+    own = clean_name(name)
+    named = list(synonyms.get(name, []))
+    genus_rule = list(GENUS_RULES.get(genus_of(name), []))
     if reference is None:
-        return candidates[0]
-    for cand in candidates:
+        if named:
+            return named[0]
+        if genus_rule and own not in genus_rule:
+            return genus_rule[0]
+        return own
+    for cand in named + [own] + genus_rule:
         if cand in reference:
             return cand
     genus_col = f"g_{clean_name(genus_of(name))}"
     if genus_col in reference:
         return genus_col
-    return candidates[0]
+    return named[0] if named else own
 
 
 def convert(
@@ -177,14 +212,17 @@ def convert(
     reference: set[str] | None = None,
     synonyms: dict[str, list[str]] | None = None,
     min_reads: float = 0,
+    exclude: tuple[str, ...] | list[str] = DEFAULT_EXCLUDE,
 ) -> tuple[list[str], list["OrderedDict[str, float]"], list[str]]:
     """Build VALENCIA rows from Bracken files.
 
-    Returns (taxon columns, rows, skipped sample IDs). Samples with no
+    Returns (taxon columns, rows, skipped sample IDs). Taxa in ``exclude``
+    are dropped and do not count in read_count. Samples with no remaining
     species-level reads are skipped, since VALENCIA divides by read_count.
     """
     if synonyms is None:
         synonyms = DEFAULT_SYNONYMS
+    excluded = set(exclude)
     rows: list["OrderedDict[str, float]"] = []
     skipped: list[str] = []
     taxa_totals: dict[str, float] = {}
@@ -195,6 +233,8 @@ def convert(
             raise ValueError(f"duplicate sample ID {sample_id!r} (from {path})")
         seen_ids.add(sample_id)
         counts = read_bracken(path)
+        for name in excluded:
+            counts.pop(name, None)
         total = sum(counts.values())
         if total <= 0:
             skipped.append(sample_id)
@@ -215,6 +255,33 @@ def convert(
     # Most abundant taxa first, ties by name, for a readable table.
     taxa = sorted(taxa_totals, key=lambda t: (-taxa_totals[t], t))
     return taxa, rows, skipped
+
+
+def unmatched_taxa(
+    taxa: list[str],
+    rows: list["OrderedDict[str, float]"],
+    reference: set[str],
+) -> list[tuple[str, float, float, int]]:
+    """Columns VALENCIA will ignore (not in the reference).
+
+    Returns (column, total reads, highest relative abundance in any sample,
+    number of samples), most abundant first.
+    """
+    out = []
+    for taxon in taxa:
+        if taxon in reference:
+            continue
+        reads = [float(row.get(taxon, 0.0)) for row in rows]
+        fractions = [r / float(row["read_count"]) for r, row in zip(reads, rows) if row["read_count"]]
+        out.append((taxon, sum(reads), max(fractions, default=0.0), sum(r > 0 for r in reads)))
+    return sorted(out, key=lambda item: (-item[1], item[0]))
+
+
+def write_unmatched(path: Path, unmatched: list[tuple[str, float, float, int]]) -> None:
+    with open(path, "w") as handle:
+        handle.write("taxon\ttotal_reads\tmax_relative_abundance\tn_samples\n")
+        for taxon, reads, max_frac, n in unmatched:
+            handle.write(f"{taxon}\t{_fmt(reads)}\t{max_frac:.6f}\t{n}\n")
 
 
 def _fmt(value: float) -> str:
@@ -270,6 +337,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Drop taxa with fewer estimated reads than this in a sample (default 0). "
         "Dropped reads still count in read_count.",
     )
+    parser.add_argument(
+        "--exclude",
+        default=",".join(DEFAULT_EXCLUDE),
+        help="Comma-separated Bracken species names to drop before conversion; they do "
+        "not count in read_count (default: 'Homo sapiens'). Pass '' to keep everything.",
+    )
+    parser.add_argument(
+        "--unmatched-report",
+        type=Path,
+        default=None,
+        help="With --reference: write a TSV of taxa that have no column in the reference "
+        "(VALENCIA ignores them), with their reads and highest relative abundance.",
+    )
     return parser.parse_args(argv)
 
 
@@ -280,11 +360,22 @@ def main(argv: list[str] | None = None) -> int:
         for name, cands in read_synonyms(args.synonyms).items():
             synonyms[name] = cands + [c for c in synonyms.get(name, []) if c not in cands]
     reference = read_reference_taxa(args.reference) if args.reference else None
-    taxa, rows, skipped = convert(args.input, reference, synonyms, args.min_reads)
+    exclude = [name.strip() for name in args.exclude.split(",") if name.strip()]
+    taxa, rows, skipped = convert(args.input, reference, synonyms, args.min_reads, exclude)
     for sample_id in skipped:
         print(f"WARNING: {sample_id}: no species-level reads, left out of VALENCIA input",
               file=sys.stderr)
     write_valencia(args.output, taxa, rows)
+    if args.unmatched_report:
+        if reference is None:
+            print("WARNING: --unmatched-report needs --reference; not written", file=sys.stderr)
+        else:
+            unmatched = unmatched_taxa(taxa, rows, reference)
+            write_unmatched(args.unmatched_report, unmatched)
+            for taxon, _, max_frac, _ in unmatched:
+                if max_frac >= 0.01:
+                    print(f"WARNING: {taxon} reaches {max_frac:.1%} of a sample but has no "
+                          "VALENCIA column; VALENCIA ignores it", file=sys.stderr)
     print(f"Wrote {len(rows)} samples x {len(taxa)} taxa to {args.output}", file=sys.stderr)
     return 0
 
