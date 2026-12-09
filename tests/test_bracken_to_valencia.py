@@ -241,3 +241,28 @@ def test_map_taxon_old_genus_names_without_reference():
     assert b2v.map_taxon("Hoylesella buccalis", None, syn) == "Prevotella_buccalis"
     assert b2v.map_taxon("Limosilactobacillus reuteri", None, syn) == "Lactobacillus_reuteri"
     assert b2v.map_taxon("Lactobacillus iners", None, syn) == "Lactobacillus_iners"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Amygdalobacter indicium", "Candidatus Amygdalobacter indicium",
+     "Amygdalobacter nucleatus", "Mageeibacillus indolicus"],
+)
+def test_bvab2_bvab3_combined_column(name):
+    ref = {"BVAB1", "BVAB2/BVAB3", "BVAB_TM7", "f_Lachnospiraceae"}
+    assert b2v.map_taxon(name, ref, b2v.DEFAULT_SYNONYMS) == "BVAB2/BVAB3"
+
+
+def test_bvab1_column():
+    ref = {"BVAB1", "BVAB2/BVAB3"}
+    assert b2v.map_taxon("Candidatus Lachnocurva vaginae", ref, b2v.DEFAULT_SYNONYMS) == "BVAB1"
+
+
+def test_combined_column_written_to_csv(tmp_path):
+    a = write_bracken(tmp_path / "S__full__s0.bracken",
+                      {"Amygdalobacter indicium": 30, "Mageeibacillus indolicus": 20, "Lactobacillus iners": 50})
+    taxa, rows, _ = b2v.convert([a], reference={"BVAB2/BVAB3", "Lactobacillus_iners"})
+    assert rows[0]["BVAB2/BVAB3"] == 50
+    out = tmp_path / "v.csv"
+    b2v.write_valencia(out, taxa, rows)
+    assert out.read_text().splitlines()[0] == "sampleID,read_count,BVAB2/BVAB3,Lactobacillus_iners"

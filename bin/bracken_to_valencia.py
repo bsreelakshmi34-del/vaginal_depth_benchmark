@@ -73,16 +73,22 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "Gardnerella swidsinskii": ["Gardnerella_vaginalis"],
     "Gardnerella greenwoodii": ["Gardnerella_vaginalis"],
     "Gardnerella pickettii": ["Gardnerella_vaginalis"],
-    # Formerly BVAB2 / BVAB3
-    "Candidatus Amygdalobacter indicium": ["BVAB2", "Ca._Amygdalobacter_indicium"],
-    "Amygdalobacter indicium": ["BVAB2", "Ca._Amygdalobacter_indicium"],
-    "Mageeibacillus indolicus": ["Mageeibacillus_indolicus", "BVAB3"],
+    # BVAB2 and BVAB3. CST_centroids_012920.csv has one combined column,
+    # "BVAB2/BVAB3"; separate columns are used if a reference has them.
+    "Candidatus Amygdalobacter indicium": ["BVAB2/BVAB3", "BVAB2", "Ca._Amygdalobacter_indicium"],
+    "Amygdalobacter indicium": ["BVAB2/BVAB3", "BVAB2", "Ca._Amygdalobacter_indicium"],
+    "Mageeibacillus indolicus": ["BVAB2/BVAB3", "BVAB3", "Mageeibacillus_indolicus"],
 }
 
+# Genus -> columns for species with no column or synonym of their own.
 # Every Gardnerella species (including unnamed "sp." genomes) is counted as
 # Gardnerella vaginalis: the 16S-based centroids cannot tell them apart.
 GENUS_RULES: dict[str, list[str]] = {
     "Gardnerella": ["Gardnerella_vaginalis", "g_Gardnerella"],
+    # Other species of the BVAB2 and BVAB3 genera (e.g. Amygdalobacter
+    # nucleatus) join the combined BVAB2/BVAB3 column.
+    "Amygdalobacter": ["BVAB2/BVAB3"],
+    "Mageeibacillus": ["BVAB2/BVAB3"],
 }
 
 # Current genus -> the older genus VALENCIA's centroids use. For a species in
