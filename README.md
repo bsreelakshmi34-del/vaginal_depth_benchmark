@@ -188,6 +188,26 @@ This uses the run accession as the sample name; edit the first column if you
 want other names. If one biological sample has several runs, either list them
 as separate samples or merge them first.
 
+### Choosing a subset of samples
+
+On a laptop, a well-chosen subset (20–30 samples) is usually enough.
+`bin/select_subset.py` picks one from your samplesheet using ENA read counts:
+it keeps only samples with at least `--min-pairs` read pairs (default
+2,500,000, so every depth up to 2M is reached and every depth is averaged over
+the same samples), and draws one sample from each read-count bin, so the
+subset spans the range of sequencing depths. The choice is seeded and logged
+in `<output>.selection.tsv`.
+
+```bash
+curl -s "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=PRJEB51898&result=read_run&fields=run_accession,read_count,base_count&format=tsv" > assets/ena_runs.tsv
+```
+
+```bash
+python3 bin/select_subset.py --samplesheet assets/samplesheet_full.csv --metadata assets/ena_runs.tsv --n 25 --output assets/samplesheet_subset.csv
+```
+
+Add `--include <samplesheet>` to keep samples you have already processed.
+
 ## Usage
 
 Full run:
