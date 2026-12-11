@@ -1,0 +1,6 @@
+name: vdb-download
+channels:
+  - conda-forge
+dependencies:
+  - curl>=8
+  - gzip

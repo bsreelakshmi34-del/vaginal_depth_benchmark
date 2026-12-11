@@ -1,0 +1,9 @@
+sample,run_accession,bioproject,fastq_1_url,fastq_2_url
+ERR9530650,ERR9530650,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9530650/ERR9530650_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9530650/ERR9530650_2.fastq.gz
+ERR9530663,ERR9530663,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/003/ERR9530663/ERR9530663_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/003/ERR9530663/ERR9530663_2.fastq.gz
+ERR9538780,ERR9538780,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9538780/ERR9538780_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9538780/ERR9538780_2.fastq.gz
+ERR9538876,ERR9538876,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/006/ERR9538876/ERR9538876_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/006/ERR9538876/ERR9538876_2.fastq.gz
+ERR9535635,ERR9535635,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/005/ERR9535635/ERR9535635_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/005/ERR9535635/ERR9535635_2.fastq.gz
+ERR9538864,ERR9538864,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/004/ERR9538864/ERR9538864_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/004/ERR9538864/ERR9538864_2.fastq.gz
+ERR9538726,ERR9538726,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/006/ERR9538726/ERR9538726_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/006/ERR9538726/ERR9538726_2.fastq.gz
+ERR9538570,ERR9538570,PRJEB51898,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9538570/ERR9538570_1.fastq.gz,ftp.sra.ebi.ac.uk/vol1/fastq/ERR953/000/ERR9538570/ERR9538570_2.fastq.gz

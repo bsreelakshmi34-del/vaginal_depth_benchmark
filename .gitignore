@@ -1,0 +1,30 @@
+# Sequencing data (all FASTQ / BAM, compressed or not)
+*.fastq
+*.fq
+*.fastq.gz
+*.fq.gz
+*.fastq.bz2
+*.fq.bz2
+*.bam
+*.bam.bai
+*.bai
+# ...except the tiny synthetic reads the test profile uses
+!tests/data/*.fastq.gz
+
+# Nextflow
+work/
+.nextflow*
+.nextflow.log*
+
+# Pipeline output
+results/raw/
+results/
+results_test/
+
+# Databases (Kraken2, Hostile, VALENCIA)
+databases/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,7 @@
+name: vdb-kraken2
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - kraken2=2.1
+  - seqtk=1.4
